@@ -79,13 +79,21 @@ class Environment:
         self.results_dir.mkdir(parents=True, exist_ok=True)
         configs = self._configs()
         set_seed(self.seed)
+
+        # Run the search optimizer
         best_idv = self.algorithm.do()
+
+        # Post search
+        ## Recheck the fitness score to ensure the model weights
         fitness_check = self.evaluator.verify_search_result(best_idv)
+
         config_path = self.results_dir / f'{best_idv.hashX}_configs.json'
         weights_path = self.results_dir / f'{best_idv.hashX}.pt'
         result_path = self.results_dir / f'{best_idv.hashX}.json'
         self._write_json(config_path, configs)
         print(f"Search {fitness_check['metric']}: {best_idv.F:.6f} (verified)")
+
+        ## Fully training
         fully_trained_model = self.evaluator.fully_train(
             best_idv.X, self.fully_train_iepochs, self.fully_train_seed,
         )

@@ -6,8 +6,8 @@ class Problem:
     """
     TIL supported only
     """
-    def __init__(self, problem_name, search_space, nTasks, maxEvals, data_root, device):
-        self.problem_name = problem_name
+    def __init__(self, name, search_space, nTasks, maxEvals, data_root, device):
+        self.name = name
         self.search_space = search_space
         self.nTasks = nTasks
         self.train_stream, self.val_stream, self.test_stream = None, None, None
@@ -19,7 +19,7 @@ class Problem:
         self.setup()
 
     def setup(self):
-        benchmark, total_classes = create_TIL_benchmark(benchmark=self.problem_name, resize=False,
+        benchmark, total_classes = create_TIL_benchmark(benchmark=self.name, resize=False,
                                                         n_experiences=self.nTasks, datadir=self.data_root)
         self.task_classes = [sorted(experience.classes_in_this_experience) for experience in benchmark.train_stream]
         if len(self.task_classes) != self.nTasks:

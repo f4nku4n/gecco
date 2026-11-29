@@ -2,6 +2,7 @@ from genetic import Individual
 
 class RandomSearch:
     def __init__(self, problem, evaluator):
+        self.name = 'RandomSearch'
         self.problem = problem  # Search space
         self.evaluator = evaluator  # Fitness evaluator
 

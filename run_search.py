@@ -33,8 +33,9 @@ if __name__ == '__main__':
 
     algorithm = RandomSearch(problem=problem, evaluator=evaluator)
 
+    results_dir = f"exp_results/{problem.name}_{problem.nTasks}_{algorithm.name}_MaxEvals-{problem.maxEvals}_Seed-{seed}"
     env_config = {
-        'seed': 42,
+        'seed': seed,
         'device': device,
         'search_space': search_space,
         'problem': problem,
@@ -42,7 +43,7 @@ if __name__ == '__main__':
         'evaluator': evaluator,
         'fully_train_iepochs': [20] * problem.nTasks,
         'fully_train_seed': seed,
-        'results_dir': 'exp_results',
+        'results_dir': results_dir,
     }
 
     env = Environment(**env_config)
