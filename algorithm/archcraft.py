@@ -29,15 +29,14 @@ class ArchCraft:
         for idv in X:
             self.evaluator.evaluate(idv, 'AIA')
 
-    def run(self):
+    def do(self):
         self.initialize()
         self.evaluate(self.pop)
-        for nGen in range(self.maxGen):
+        while self.evaluator.nEvals < self.problem.maxEvals:
             O = self.generate_offspring()
             self.evaluate(O)
             PO = self.pop + O
             self.selection(PO)
-        self.generate_offspring()
 
     def mutation(self, idv):
         """Return a fresh Individual with exactly one cell-edge operation changed."""
@@ -65,6 +64,28 @@ class ArchCraft:
                     break
         return O
 
-    def do(self):
-        """The algorithm interface expected by the existing Environment.run()."""
-        return self.run()
+    def selection(self, PO):
+        elitism = 0.2
+        e_count = int(self.popSize * elitism)
+        PO.sort(key=lambda x: x.F, reverse=True)
+        # descending order
+        new_pop = PO[0:e_count]
+        left_list = PO[e_count:]
+        np.random.shuffle(left_list)
+
+        for i in range(self.popSize - e_count):
+            idx1 = random.randrange(0, len(left_list))
+            indi1 = left_list.pop(idx1)
+            idx2 = random.randrange(0, len(left_list))
+            indi2 = left_list.pop(idx2)
+            if indi1.acc > indi2.acc:
+                new_pop.append(indi1)
+            else:
+                new_pop.append(indi2)
+
+        self.pop = new_pop
+        self.hashPop = [idv.hashX for idv in self.pop]
+
+    def finalize(self):
+        self.pop.sort(key=lambda x: x.F, reverse=True)
+        return self.pop[0]
