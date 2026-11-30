@@ -1,18 +1,11 @@
 import random
-
-from genetic.population import Population, Individual
-from genetic.mutation import Mutation
 import numpy as np
-import copy
 
 from genetic import Individual
 
-class EvolveCNN:
-    """
-    ArchCraft - Revisiting Neural Networks for Continual Learning: An Architectural Perspective (IJCAI 2024)
-    """
+class ArchCraft:
     def __init__(self, popSize, maxGen, problem, evaluator):
-        self.parent_pops = None
+        self.name = 'ArchCraft'
         self.pop = []
         self.hashPop = []
         self.popSize = popSize
@@ -34,8 +27,7 @@ class EvolveCNN:
 
     def evaluate(self, X):
         for idv in X:
-            fitness_score = self.evaluator(idv)
-            idv.F = fitness_score
+            self.evaluator.evaluate(idv, 'AIA')
 
     def run(self):
         self.initialize()
@@ -47,37 +39,32 @@ class EvolveCNN:
             self.selection(PO)
         self.generate_offspring()
 
-    def generate_offspring(self):
-        cm = Mutation(Log, self.pops.individuals, _params={'gen_no': self.pops.gen_no})
-        offspring = cm.process(mut_offspring_num=self.params['pop_size'])
+    def mutation(self, idv):
+        """Return a fresh Individual with exactly one cell-edge operation changed."""
+        genotype = list(idv.X)
+        idx = np.random.choice(len(genotype))
+        list_available_ops = self.problem.search_space.return_available_ops(idx)
+        list_available_ops.remove(genotype[idx])
+        genotype[idx] = np.random.choice(list_available_ops)
 
-        O = []
+        child = Individual()
+        child.X = genotype
+        child.hashX = ''.join(str(op) for op in genotype)
+        return child
+
+    def generate_offspring(self):
+        O, hashO = [], []
+        for idv in self.pop:
+            while True:
+                o = self.mutation(idv)
+                if o.hashX not in hashO:
+                    o.phenotype = self.problem.search_space.decode(o.X)
+                    o.model = self.problem.search_space.get_model(o.X)
+                    O.append(o)
+                    hashO.append(o.hashX)
+                    break
         return O
 
-    def selection(self, PO):
-        indi_list = []
-        elitism = 0.2
-        e_count = int(self.popSize * elitism)
-        indi_list.sort(key=lambda x: x.acc, reverse=True)
-        # descending order
-        next_individuals = indi_list[0:e_count]
-        left_list = indi_list[e_count:]
-        np.random.shuffle(left_list)
-
-        for i in range(self.popSize - e_count):
-            idx1 = random.randrange(0, len(left_list))
-            indi1 = left_list.pop(idx1)
-            idx2 = random.randrange(0, len(left_list))
-            indi2 = left_list.pop(idx2)
-            if indi1.acc > indi2.acc:
-                next_individuals.append(indi1)
-            else:
-                next_individuals.append(indi2)
-
-        """Here, the population information should be updated, such as the gene no and then to the individual id"""
-        next_gen_pops = Population(self.pops.params, self.pops.gen_no)
-        next_gen_pops.create_from_offspring(next_individuals)
-        self.pops = next_gen_pops
-
-        Utils.save_population_at_begin(str(self.pops), self.pops.gen_no)
-        self.pops.gen_no += 1
+    def do(self):
+        """The algorithm interface expected by the existing Environment.run()."""
+        return self.run()
