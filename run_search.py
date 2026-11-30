@@ -1,4 +1,4 @@
-from algorithm import RandomSearch
+from algorithm import RandomSearch, ArchCraft
 from base import Environment, Evaluator, Problem
 from search_spaces import SS_201
 from utils.general_utils import set_seed
@@ -9,7 +9,7 @@ if __name__ == '__main__':
     seed = 42
     set_seed(seed)
     problem_config = {
-        'problem_name': 'SplitCIFAR10',
+        'name': 'SplitCIFAR10',
         'search_space': search_space,
         'nTasks': 5,
         'data_root': '/Data/quanphm/datasets',
@@ -31,7 +31,8 @@ if __name__ == '__main__':
     }
     evaluator = Evaluator(**evaluator_config)
 
-    algorithm = RandomSearch(problem=problem, evaluator=evaluator)
+    # algorithm = RandomSearch(problem=problem, evaluator=evaluator)
+    algorithm = ArchCraft(popSize=10, problem=problem, evaluator=evaluator)
 
     results_dir = f"exp_results/{problem.name}_{problem.nTasks}_{algorithm.name}_MaxEvals-{problem.maxEvals}_Seed-{seed}"
     env_config = {

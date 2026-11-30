@@ -4,17 +4,16 @@ import numpy as np
 from genetic import Individual
 
 class ArchCraft:
-    def __init__(self, popSize, maxGen, problem, evaluator):
+    def __init__(self, popSize, problem, evaluator):
         self.name = 'ArchCraft'
         self.pop = []
         self.hashPop = []
         self.popSize = popSize
-        self.maxGen = maxGen
         self.problem = problem  # Search space
         self.evaluator = evaluator  # Fitness evaluator
 
     def initialize(self):
-        for _ in self.popSize:
+        for _ in range(self.popSize):
             idv = Individual()
             idv.X = self.problem.search_space.sample()
             idv.hashX = ''.join([str(x) for x in idv.X])
@@ -22,7 +21,7 @@ class ArchCraft:
                 continue
             self.hashPop.append(idv.hashX)
             idv.phenotype = self.problem.search_space.decode(idv.X)
-            idv.model = self.problem.search_space.get_model(idv.X)
+            idv.model = self.problem.search_space.get_model(idv.X, taskcla=self.problem.taskcla)
             self.pop.append(idv)
 
     def evaluate(self, X):
@@ -58,7 +57,7 @@ class ArchCraft:
                 o = self.mutation(idv)
                 if o.hashX not in hashO:
                     o.phenotype = self.problem.search_space.decode(o.X)
-                    o.model = self.problem.search_space.get_model(o.X)
+                    o.model = self.problem.search_space.get_model(o.X, taskcla=self.problem.taskcla)
                     O.append(o)
                     hashO.append(o.hashX)
                     break
