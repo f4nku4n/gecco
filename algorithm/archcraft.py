@@ -78,7 +78,7 @@ class ArchCraft:
             indi1 = left_list.pop(idx1)
             idx2 = random.randrange(0, len(left_list))
             indi2 = left_list.pop(idx2)
-            if indi1.acc > indi2.acc:
+            if indi1.F > indi2.F:
                 new_pop.append(indi1)
             else:
                 new_pop.append(indi2)
