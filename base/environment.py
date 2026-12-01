@@ -94,6 +94,7 @@ class Environment:
         self._write_json(config_path, configs)
 
         ## Fully training
+        set_seed(self.seed)
         fully_trained_model = self.evaluator.fully_train(
             best_idv.X, self.fully_train_iepochs, self.seed,
         )
