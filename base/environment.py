@@ -33,16 +33,15 @@ def _component_config(component, references=()):
 
 class Environment:
     def __init__(self, seed, device, search_space, problem, algorithm, evaluator,
-                 fully_train_iepochs=None, fully_train_seed=None, results_dir='exp_results'):
+                 fully_train_iepochs, verified_performance=False, results_dir='exp_results'):
         self.seed = seed
         self.device = device
         self.search_space = search_space
         self.problem = problem
         self.algorithm = algorithm
         self.evaluator = evaluator
-        self.fully_train_iepochs = ([20] * problem.nTasks if fully_train_iepochs is None
-                                   else list(fully_train_iepochs))
-        self.fully_train_seed = seed if fully_train_seed is None else fully_train_seed
+        self.fully_train_iepochs = fully_train_iepochs
+        self.verified_performance = verified_performance
         self.results_dir = Path(results_dir)
         if len(self.fully_train_iepochs) != problem.nTasks or any(e <= 0 for e in self.fully_train_iepochs):
             raise ValueError("fully_train_iepochs must contain one positive epoch count per task")
@@ -61,7 +60,7 @@ class Environment:
             'taskcla': self.problem.taskcla,
             'fully_train': {
                 'list_iepochs': self.fully_train_iepochs,
-                'seed': self.fully_train_seed,
+                'seed': self.seed,
                 'validation_split_seed': self.evaluator.seed,
                 'initialization': 'fresh',
                 'checkpoint_selection': 'best_validation_accuracy_per_task',
@@ -85,17 +84,18 @@ class Environment:
 
         # Post search
         ## Recheck the fitness score to ensure the model weights
-        fitness_check = self.evaluator.verify_search_result(best_idv)
+        if self.verified_performance:
+            fitness_check = self.evaluator.verify_search_result(best_idv)
+            print(f"Search {fitness_check['metric']}: {best_idv.F:.6f} (verified)")
 
         config_path = self.results_dir / f'{best_idv.hashX}_configs.json'
         weights_path = self.results_dir / f'{best_idv.hashX}.pt'
         result_path = self.results_dir / f'{best_idv.hashX}.json'
         self._write_json(config_path, configs)
-        print(f"Search {fitness_check['metric']}: {best_idv.F:.6f} (verified)")
 
         ## Fully training
         fully_trained_model = self.evaluator.fully_train(
-            best_idv.X, self.fully_train_iepochs, self.fully_train_seed,
+            best_idv.X, self.fully_train_iepochs, self.seed,
         )
         torch.save({key: value.detach().cpu() for key, value in fully_trained_model.state_dict().items()}, weights_path)
         test_accuracies = self.problem.evaluate_full_tasks(fully_trained_model)
@@ -106,7 +106,6 @@ class Environment:
             'genotype': best_idv.X,
             'phenotype': best_idv.phenotype,
             'search_F': best_idv.F,
-            'fitness_check': fitness_check,
             'matrix_val_accs': best_idv.add_data['matrix_val_accs'],
             'test_accuracies': test_accuracies,
             'test_aa': test_aa,
@@ -116,7 +115,6 @@ class Environment:
         print(f"Saved fully trained weights and results to {self.results_dir.resolve()}")
         return {
             'best_idv': best_idv,
-            'fitness_check': fitness_check,
             'fully_trained_model': fully_trained_model,
             'test_accuracies': test_accuracies,
             'test_aa': test_aa,

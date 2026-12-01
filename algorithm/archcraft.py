@@ -14,15 +14,16 @@ class ArchCraft:
 
     def initialize(self):
         for _ in range(self.popSize):
-            idv = Individual()
-            idv.X = self.problem.search_space.sample()
-            idv.hashX = ''.join([str(x) for x in idv.X])
-            if idv.hashX in self.hashPop:
-                continue
-            self.hashPop.append(idv.hashX)
-            idv.phenotype = self.problem.search_space.decode(idv.X)
-            idv.model = self.problem.search_space.get_model(idv.X, taskcla=self.problem.taskcla)
-            self.pop.append(idv)
+            while True:
+                idv = Individual()
+                idv.X = self.problem.search_space.sample()
+                idv.hashX = ''.join([str(x) for x in idv.X])
+                if idv.hashX not in self.hashPop:
+                    self.hashPop.append(idv.hashX)
+                    idv.phenotype = self.problem.search_space.decode(idv.X)
+                    idv.model = self.problem.search_space.get_model(idv.X, taskcla=self.problem.taskcla)
+                    self.pop.append(idv)
+                    break
 
     def evaluate(self, X):
         for idv in X:

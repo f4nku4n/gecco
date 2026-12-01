@@ -10,16 +10,17 @@ class RandomSearch:
         list_hashX = []
         best_idv = None
         while self.evaluator.nEvals < self.problem.maxEvals:
-            idv = Individual()
-            idv.X = self.problem.search_space.sample()
-            idv.hashX = ''.join([str(x) for x in idv.X])
-            if idv.hashX in list_hashX:
-                continue
-            list_hashX.append(idv.hashX)
-            idv.phenotype = self.problem.search_space.decode(idv.X)
-            idv.model = self.problem.search_space.get_model(idv.X, taskcla=self.problem.taskcla)
-            self.evaluator.evaluate(idv, 'AIA')
+            while True:
+                idv = Individual()
+                idv.X = self.problem.search_space.sample()
+                idv.hashX = ''.join([str(x) for x in idv.X])
+                if idv.hashX not in list_hashX:
+                    list_hashX.append(idv.hashX)
+                    idv.phenotype = self.problem.search_space.decode(idv.X)
+                    idv.model = self.problem.search_space.get_model(idv.X, taskcla=self.problem.taskcla)
+                    self.evaluator.evaluate(idv, 'AIA')
 
-            if best_idv is None or idv.F > best_idv.F:
-                best_idv = idv
+                    if best_idv is None or idv.F > best_idv.F:
+                        best_idv = idv
+                    break
         return best_idv

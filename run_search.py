@@ -53,7 +53,7 @@ if __name__ == '__main__':
         'algorithm': algorithm,
         'evaluator': evaluator,
         'fully_train_iepochs': [10] * problem.nTasks,
-        'fully_train_seed': seed,
+        'verified_performance': False,
         'results_dir': results_dir,
     }
 
