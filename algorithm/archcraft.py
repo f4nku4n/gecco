@@ -36,6 +36,7 @@ class ArchCraft:
             self.evaluate(O)
             PO = self.pop + O
             self.selection(PO)
+        return self.finalize()
 
     def mutation(self, idv):
         """Return a fresh Individual with exactly one cell-edge operation changed."""
