@@ -5,15 +5,21 @@ from utils.general_utils import set_seed
 
 if __name__ == '__main__':
     device = 'cuda'
-    search_space = SS_201()
+    problem_name = 'SplitMNIST'
+    algorithm_name = 'RandomSearch'
+
+    in_channels = 3
+    if 'MNIST' in problem_name:
+        in_channels = 1
+    search_space = SS_201(in_channels=in_channels)
     seed = 42
     set_seed(seed)
     problem_config = {
-        'name': 'SplitCIFAR10',
+        'name': problem_name,
         'search_space': search_space,
         'nTasks': 5,
         'data_root': '/Data/quanphm/datasets',
-        'maxEvals': 5,
+        'maxEvals': 20,
         'device': device
     }
     problem = Problem(**problem_config)
@@ -23,7 +29,7 @@ if __name__ == '__main__':
         'problem': problem,
         'optimizer': 'Adam',
         'lr': 1e-3,
-        'list_iepochs': [3] * problem_config['nTasks'],
+        'list_iepochs': [2] * problem_config['nTasks'],
         'train_batch_size': 32,
         'val_batch_size': 128,
         'val_ratio': 0.1,
@@ -31,8 +37,12 @@ if __name__ == '__main__':
     }
     evaluator = Evaluator(**evaluator_config)
 
-    # algorithm = RandomSearch(problem=problem, evaluator=evaluator)
-    algorithm = ArchCraft(popSize=10, problem=problem, evaluator=evaluator)
+    if algorithm_name == 'RandomSearch':
+        algorithm = RandomSearch(problem=problem, evaluator=evaluator)
+    elif algorithm_name == 'ArchCraft':
+        algorithm = ArchCraft(popSize=10, problem=problem, evaluator=evaluator)
+    else:
+        raise ValueError()
 
     results_dir = f"exp_results/{problem.name}_{problem.nTasks}_{algorithm.name}_MaxEvals-{problem.maxEvals}_Seed-{seed}"
     env_config = {
@@ -42,7 +52,7 @@ if __name__ == '__main__':
         'problem': problem,
         'algorithm': algorithm,
         'evaluator': evaluator,
-        'fully_train_iepochs': [20] * problem.nTasks,
+        'fully_train_iepochs': [10] * problem.nTasks,
         'fully_train_seed': seed,
         'results_dir': results_dir,
     }

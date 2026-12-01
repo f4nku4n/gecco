@@ -6,13 +6,13 @@ from search_spaces.nb201.ops import ResNetBasicblock, InferCell
 
 # The macro structure for architectures in NAS-Bench-201
 class TinyNetwork(nn.Module):
-    def __init__(self, C, N, genotype, num_classes=None, taskcla=None):
+    def __init__(self, C, N, genotype, num_classes=None, taskcla=None, in_channels=3):
         super(TinyNetwork, self).__init__()
         self._C = C
         self._layerN = N
 
         self.stem = nn.Sequential(
-            nn.Conv2d(3, C, kernel_size=3, padding=1, bias=False), nn.BatchNorm2d(C)
+            nn.Conv2d(in_channels, C, kernel_size=3, padding=1, bias=False), nn.BatchNorm2d(C)
         )
 
         layer_channels = [C] * N + [C * 2] + [C * 2] * N + [C * 4] + [C * 4] * N

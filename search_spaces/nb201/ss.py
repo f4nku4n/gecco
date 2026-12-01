@@ -11,8 +11,9 @@ def get_op(x):
 
 
 class SS_201(SearchSpace):
-    def __init__(self):
+    def __init__(self, in_channels=3):
         super().__init__('NB-201')
+        self.in_channels = in_channels
 
     def _sample(self):
         sampled_ops = np.random.choice(list_ops, 6)
@@ -46,7 +47,10 @@ class SS_201(SearchSpace):
         if isinstance(config, dict):
             config = dict2config(config, None)
         genotype = CellStructure.str2structure(config.arch_str)
-        network = TinyNetwork(C=config.C, N=config.N, genotype=genotype, num_classes=config.num_classes, taskcla=config.taskcla)
+        network = TinyNetwork(
+            C=config.C, N=config.N, genotype=genotype, num_classes=config.num_classes,
+            taskcla=config.taskcla, in_channels=self.in_channels,
+        )
         return network
 
 if __name__ == '__main__':
