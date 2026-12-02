@@ -85,7 +85,7 @@ class Environment:
         end = datetime.now()
         logs['Eval']['end_time'] = end.strftime("%H:%M:%S %d/%m/%Y")
         logs['Eval']['duration_in_sec'] = (end - start).total_seconds()
-        json.dump(logs, open(f'{self.results_dir}/logs.json'), indent=4, cls=NumpyEncoder)
+        json.dump(logs, open(f'{self.results_dir}/logs.json', 'w'), indent=4, cls=NumpyEncoder)
 
         torch.save({key: value.detach().cpu() for key, value in fully_trained_model.state_dict().items()}, weights_path)
         test_accuracies = self.problem.evaluate_full_tasks(fully_trained_model)
