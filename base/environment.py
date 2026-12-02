@@ -75,7 +75,7 @@ class Environment:
         config_path = f'{self.results_dir}/configs.json'
         weights_path = f'{self.results_dir}/{best_idv.hashX}.pt'
         result_path = f'{self.results_dir}/{best_idv.hashX}.json'
-        json.dump(configs, open(config_path), indent=4, cls=NumpyEncoder)
+        json.dump(configs, open(config_path, 'w'), indent=4, cls=NumpyEncoder)
 
         ## Fully training
         set_seed(self.seed)
@@ -101,7 +101,7 @@ class Environment:
             'test_aa': test_aa,
             'weights_file': weights_path,
             'configs_file': config_path,
-        }, open(result_path), indent=4, cls=NumpyEncoder)
+        }, open(result_path, 'w'), indent=4, cls=NumpyEncoder)
         print(f"Saved fully trained weights and results to {self.results_dir.resolve()}")
         return {
             'best_idv': best_idv,
