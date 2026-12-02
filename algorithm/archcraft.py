@@ -4,11 +4,12 @@ import numpy as np
 from genetic import Individual
 
 class ArchCraft:
-    def __init__(self, popSize, problem, evaluator):
+    def __init__(self, popSize, problem, evaluator, elitism_rate=0.2):
         self.name = 'ArchCraft'
         self.pop = []
         self.hashPop = []
         self.popSize = popSize
+        self.elitism_rate = elitism_rate
         self.problem = problem  # Search space
         self.evaluator = evaluator  # Fitness evaluator
 
@@ -90,3 +91,10 @@ class ArchCraft:
     def finalize(self):
         self.pop.sort(key=lambda x: x.F, reverse=True)
         return self.pop[0]
+
+    def return_dict(self):
+        return {
+            'name': self.name,
+            'popSize': self.popSize,
+            'elitism_rate': self.elitism_rate
+        }

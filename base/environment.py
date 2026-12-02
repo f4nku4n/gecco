@@ -1,34 +1,11 @@
-from utils.general_utils import set_seed
-import inspect
 import json
-from pathlib import Path
-
-import numpy as np
 import torch
+import numpy as np
+import pickle as p
+from pathlib import Path
+from datetime import datetime
 
-
-def _json_default(value):
-    if isinstance(value, np.ndarray):
-        return value.tolist()
-    if isinstance(value, np.generic):
-        return value.item()
-    if isinstance(value, (Path, torch.device)):
-        return str(value)
-    raise TypeError(f"Cannot serialize {type(value).__name__} to JSON")
-
-
-def _component_config(component, references=()):
-    """Snapshot constructor settings, excluding datasets and runtime state."""
-    config = {'class': f'{type(component).__module__}.{type(component).__qualname__}'}
-    for name, param in inspect.signature(type(component).__init__).parameters.items():
-        if name == 'self' or name in references or param.kind in (
-            inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD,
-        ):
-            continue
-        attr = 'seed' if name == 'env_seed' else name
-        if hasattr(component, attr):
-            config[name] = getattr(component, attr)
-    return config
+from utils.general_utils import set_seed, NumpyEncoder
 
 
 class Environment:
@@ -49,16 +26,15 @@ class Environment:
     def setup(self):
         pass
 
-    def _configs(self):
-        configs = {
-            'environment': _component_config(self, ('search_space', 'problem', 'algorithm', 'evaluator')),
-            'problem': _component_config(self.problem, ('search_space',)),
-            'evaluator': _component_config(self.evaluator, ('problem',)),
-            'algorithm': _component_config(self.algorithm, ('problem', 'evaluator')),
-            'search_space': _component_config(self.search_space),
-            'task_classes': self.problem.task_classes,
-            'taskcla': self.problem.taskcla,
-            'fully_train': {
+    def return_dict(self):
+        return {
+            'problem': self.problem.return_dict(),
+            'algorithm': self.algorithm.return_dict(),
+            'search_space': self.search_space.name,
+            'environment': {
+                'seed': self.seed
+            },
+            'evaluation': {
                 'list_iepochs': self.fully_train_iepochs,
                 'seed': self.seed,
                 'validation_split_seed': self.evaluator.seed,
@@ -67,42 +43,55 @@ class Environment:
                 'validation_source': 'holdout' if self.problem.val_stream is None else 'val_stream',
             },
         }
-        # Materialize a snapshot before search or training can change any state.
-        return json.loads(json.dumps(configs, default=_json_default))
-
-    @staticmethod
-    def _write_json(path, data):
-        path.write_text(json.dumps(data, default=_json_default, indent=2, ensure_ascii=False), encoding='utf-8')
 
     def run(self):
+        logs = {}
         self.results_dir.mkdir(parents=True, exist_ok=True)
-        configs = self._configs()
+        configs = self.return_dict()
         set_seed(self.seed)
+
+        logs['Search'] = {}
+        start = datetime.now()
+        logs['Search']['start_time'] = start.strftime("%H:%M:%S %d/%m/%Y")
 
         # Run the search optimizer
         best_idv = self.algorithm.do()
 
+        end = datetime.now()
+        logs['Search']['end_time'] = end.strftime("%H:%M:%S %d/%m/%Y")
+        logs['Search']['duration_in_sec'] = (end - start).total_seconds()
+
         # Post search
+        logs['Eval'] = {}
+        start = datetime.now()
+        logs['Eval']['start_time'] = start.strftime("%H:%M:%S %d/%m/%Y")
+
         ## Recheck the fitness score to ensure the model weights
         if self.verified_performance:
             fitness_check = self.evaluator.verify_search_result(best_idv)
             print(f"Search {fitness_check['metric']}: {best_idv.F:.6f} (verified)")
+        p.dump(self.evaluator.history, open(f'{self.results_dir}/fitness_trend.p', 'wb'))
 
-        config_path = self.results_dir / f'{best_idv.hashX}_configs.json'
-        weights_path = self.results_dir / f'{best_idv.hashX}.pt'
-        result_path = self.results_dir / f'{best_idv.hashX}.json'
-        self._write_json(config_path, configs)
+        config_path = f'{self.results_dir}/configs.json'
+        weights_path = f'{self.results_dir}/{best_idv.hashX}.pt'
+        result_path = f'{self.results_dir}/{best_idv.hashX}.json'
+        json.dump(configs, open(config_path), indent=4, cls=NumpyEncoder)
 
         ## Fully training
         set_seed(self.seed)
         fully_trained_model = self.evaluator.fully_train(
             best_idv.X, self.fully_train_iepochs, self.seed,
         )
+        end = datetime.now()
+        logs['Eval']['end_time'] = end.strftime("%H:%M:%S %d/%m/%Y")
+        logs['Eval']['duration_in_sec'] = (end - start).total_seconds()
+        json.dump(logs, open(f'{self.results_dir}/logs.json'), indent=4, cls=NumpyEncoder)
+
         torch.save({key: value.detach().cpu() for key, value in fully_trained_model.state_dict().items()}, weights_path)
         test_accuracies = self.problem.evaluate_full_tasks(fully_trained_model)
         test_aa = float(np.mean(list(test_accuracies.values())))
         print(f"Fully trained test AA: {test_aa:.6f}")
-        self._write_json(result_path, {
+        json.dump({
             'hashX': best_idv.hashX,
             'genotype': best_idv.X,
             'phenotype': best_idv.phenotype,
@@ -110,16 +99,16 @@ class Environment:
             'matrix_val_accs': best_idv.add_data['matrix_val_accs'],
             'test_accuracies': test_accuracies,
             'test_aa': test_aa,
-            'weights_file': weights_path.name,
-            'configs_file': config_path.name,
-        })
+            'weights_file': weights_path,
+            'configs_file': config_path,
+        }, open(result_path), indent=4, cls=NumpyEncoder)
         print(f"Saved fully trained weights and results to {self.results_dir.resolve()}")
         return {
             'best_idv': best_idv,
             'fully_trained_model': fully_trained_model,
             'test_accuracies': test_accuracies,
             'test_aa': test_aa,
-            'weights_path': str(weights_path.resolve()),
-            'results_path': str(result_path.resolve()),
-            'configs_path': str(config_path.resolve()),
+            'weights_path': weights_path,
+            'results_path': result_path,
+            'configs_path': config_path,
         }

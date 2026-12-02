@@ -76,3 +76,10 @@ class Problem:
         print('-' * 20)
         return res
 
+    def return_dict(self):
+        return {
+            'name': self.name,
+            'nTasks': self.nTasks,
+            'maxEvals': self.maxEvals,
+            'task_classes': self.task_classes
+        }

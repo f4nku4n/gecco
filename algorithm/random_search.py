@@ -24,3 +24,8 @@ class RandomSearch:
                         best_idv = idv
                     break
         return best_idv
+
+    def return_dict(self):
+        return {
+            'name': self.name,
+        }

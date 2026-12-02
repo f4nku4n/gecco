@@ -56,6 +56,8 @@ class Evaluator:
         if not 0 < val_ratio < 1:
             raise ValueError("val_ratio must be between 0 and 1")
 
+        self.history = []
+
     def task_loaders(self, tid):
         """Use the same deterministic holdout for search, verification and retraining."""
         train_set = self.problem.train_stream[tid].dataset
@@ -194,6 +196,7 @@ class Evaluator:
         idv.add_data['fitness_metric'] = metric
         idv.F = float(entry[metric])
         print(f'{metric}: {idv.F:.6f}')
+        self.history.append({'X': idv.X, 'F': idv.F})
         return idv.F
 
     def verify_search_result(self, idv):
