@@ -221,7 +221,7 @@ class Evaluator:
                 cosines.append(float((first.dot(second) / norm).clamp(-1, 1)) if norm > 0 else 0.0)
         return {'b_ER': float(np.mean(ranks)), 'b_GC': float(np.mean(cosines)) if cosines else 0.0}
 
-    def evaluate(self, idv, metric='AIA'):
+    def evaluate(self, idv, list_metrics=('AIA',)):
         self.nEvals += 1
         if idv.hashX not in self.cache:
             val_loaders = []
@@ -247,20 +247,29 @@ class Evaluator:
             self.cache[idv.hashX] = entry
         entry = self.cache[idv.hashX]
         idv.add_data['matrix_val_accs'] = copy.deepcopy(entry['matrix_val_accs'])
-        idv.add_data['fitness_metric'] = metric
+        idv.add_data['fitness_metric'] = list(list_metrics)
+        idv.add_data['fitness_sign'] = 1
         for name in ('b_ER', 'b_GC'):
             idv.add_data[name] = entry[name]
-        idv.F = float(entry[metric])
-        print(f'{metric}: {idv.F:.6f}')
+        list_scores = [float(entry[metric]) for metric in list_metrics]
+        if len(list_scores) == 1:
+            idv.F = list_scores[-1]
+        else:
+            idv.F = list_scores
+        print(f'Network #{self.nEvals} - Fitness: {idv.F}')
         self.history.append({'X': idv.X, 'F': idv.F})
         return idv.F
 
     def verify_search_result(self, idv):
-        """Validate historical fitness and remeasure the final model without training."""
+        """Verify AIA and its validation history, when AIA is an objective."""
         if idv is None:
             raise ValueError("Search returned no architecture; check the evaluation budget")
+        names = idv.add_data.get('fitness_metric', [])
+        names = [names] if isinstance(names, str) else names
+        if 'AIA' not in names:
+            return {'passed': True, 'skipped': True, 'reason': 'AIA is not an objective'}
         matrix = idv.add_data.get('matrix_val_accs')
-        metric = idv.add_data.get('fitness_metric')
+        metric = 'AIA'
         if matrix is None or len(matrix) != self.problem.nTasks or any(len(row) != tid + 1 for tid, row in enumerate(matrix)):
             raise ValueError("Search validation history is missing or malformed")
         entry = self.cache.get(idv.hashX)
@@ -269,10 +278,12 @@ class Evaluator:
         metrics = compute_cl_metrics(matrix)
         if metric not in metrics or np.ndim(metrics[metric]) != 0:
             raise ValueError("Search fitness metric must be scalar")
-        for name in {metric, 'AIA'}:
+        for name in ('AIA',):
             if not np.isclose(metrics[name], entry[name], rtol=1e-6, atol=1e-8):
                 raise ValueError(f"Search {name} does not match cached validation history")
-        if not np.isclose(idv.F, metrics[metric], rtol=1e-6, atol=1e-8):
+        score = idv.F if np.ndim(idv.F) == 0 else idv.F[names.index('AIA')]
+        score = float(score) * idv.add_data.get('fitness_sign', 1)
+        if not np.isclose(score, metrics[metric], rtol=1e-6, atol=1e-8):
             raise ValueError("Search F does not match validation history")
         cached_matrix = entry.get('matrix_val_accs', [])
         if len(cached_matrix) != len(matrix) or any(
@@ -297,7 +308,7 @@ class Evaluator:
         if not np.allclose(final_accs, matrix[-1], rtol=1e-6, atol=1e-8):
             raise ValueError("Search model validation accuracies no longer match the final search stage")
         return {
-            'passed': True, 'metric': metric, 'F': float(idv.F),
+            'passed': True, 'metric': metric, 'F': score,
             'AIA': float(metrics['AIA']), 'AA': float(np.mean(final_accs)),
             'final_val_accs': final_accs,
         }

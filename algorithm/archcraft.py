@@ -28,7 +28,7 @@ class ArchCraft:
 
     def evaluate(self, X):
         for idv in X:
-            self.evaluator.evaluate(idv, 'AIA')
+            self.evaluator.evaluate(idv, ('AIA', ))
 
     def do(self):
         self.initialize()
