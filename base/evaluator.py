@@ -168,6 +168,59 @@ class Evaluator:
             "best_val_acc": best_val_acc,
         }
 
+    def compute_descriptors(self, model, val_loaders):
+        """Measure final-model ER and cross-task backbone gradient compatibility."""
+        if isinstance(getattr(model, 'last', None), nn.ModuleList):
+            heads = model.last
+        elif isinstance(getattr(model, 'classifier', None), nn.Linear):
+            heads = [model.classifier] * len(val_loaders)
+        else:
+            raise ValueError('Descriptors require task heads in model.last or model.classifier')
+        head_params = {id(p) for head in heads for p in head.parameters()}
+        params = [p for p in model.parameters() if p.requires_grad and id(p) not in head_params]
+        modes = [(module, module.training) for module in model.modules()]
+        ranks, gradients = [], []
+        try:
+            model.eval()
+            for tid, loader in enumerate(val_loaders):
+                batch = next(iter(loader), None)
+                if batch is None:
+                    raise ValueError(f'Task {tid}: descriptor validation dataset is empty')
+                X, y = (value.to(self.device) for value in batch[:2])
+                features = []
+                handle = heads[tid].register_forward_pre_hook(
+                    lambda module, inputs: features.append(inputs[0].detach())
+                )
+                try:
+                    with torch.enable_grad():
+                        logits = model(X, t=tid)
+                        labels = torch.tensor(self.problem.task_classes[tid], device=self.device)
+                        loss = nn.functional.cross_entropy(logits, torch.searchsorted(labels, y).long())
+                        grads = torch.autograd.grad(loss, params, allow_unused=True) if params else ()
+                finally:
+                    handle.remove()
+                H = features[0].reshape(X.size(0), -1).float()
+                singular = torch.linalg.svdvals(H)
+                positive = singular[singular > 0]
+                if positive.numel():
+                    probabilities = positive / positive.sum()
+                    ranks.append(float(torch.exp(-(probabilities * probabilities.log()).sum()) / min(H.shape)))
+                else:
+                    ranks.append(0.0)
+                gradients.append(torch.cat([
+                    (g.detach() if g is not None else torch.zeros_like(p)).reshape(-1).float()
+                    for p, g in zip(params, grads)
+                ]) if params else torch.zeros(1, device=self.device))
+        finally:
+            for module, training in modes:
+                module.training = training
+        cosines = []
+        for i, first in enumerate(gradients):
+            for second in gradients[i + 1:]:
+                norm = first.norm() * second.norm()
+                cosines.append(float((first.dot(second) / norm).clamp(-1, 1)) if norm > 0 else 0.0)
+        return {'b_ER': float(np.mean(ranks)), 'b_GC': float(np.mean(cosines)) if cosines else 0.0}
+
     def evaluate(self, idv, metric='AIA'):
         self.nEvals += 1
         if idv.hashX not in self.cache:
@@ -189,11 +242,14 @@ class Evaluator:
                     row.append(float(result['acc']))
                 matrix.append(row)
             entry = compute_cl_metrics(matrix)
+            entry.update(self.compute_descriptors(idv.model, val_loaders))
             entry['matrix_val_accs'] = copy.deepcopy(matrix)
             self.cache[idv.hashX] = entry
         entry = self.cache[idv.hashX]
         idv.add_data['matrix_val_accs'] = copy.deepcopy(entry['matrix_val_accs'])
         idv.add_data['fitness_metric'] = metric
+        for name in ('b_ER', 'b_GC'):
+            idv.add_data[name] = entry[name]
         idv.F = float(entry[metric])
         print(f'{metric}: {idv.F:.6f}')
         self.history.append({'X': idv.X, 'F': idv.F})
