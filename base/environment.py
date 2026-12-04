@@ -55,48 +55,53 @@ class Environment:
         logs['Search']['start_time'] = start.strftime("%H:%M:%S %d/%m/%Y")
 
         # Run the search optimizer
-        best_idv = self.algorithm.do()
+        results = self.algorithm.do()
 
         end = datetime.now()
         logs['Search']['end_time'] = end.strftime("%H:%M:%S %d/%m/%Y")
         logs['Search']['duration_in_sec'] = (end - start).total_seconds()
 
-        # Post search
-        logs['Eval'] = {}
+        individuals = results if isinstance(results, list) else [results]
+
         start = datetime.now()
-        logs['Eval']['start_time'] = start.strftime("%H:%M:%S %d/%m/%Y")
-
-        ## Recheck the fitness score to ensure the model weights
-        if self.verified_performance:
-            fitness_check = self.evaluator.verify_search_result(best_idv)
-            print(f"Search {fitness_check['metric']}: {best_idv.F:.6f} (verified)")
-        p.dump(self.evaluator.history, open(f'{self.results_dir}/fitness_trend.p', 'wb'))
-
+        logs['Eval'] = {'start_time': start.strftime("%H:%M:%S %d/%m/%Y")}
+        with (self.results_dir / 'fitness_trend.p').open('wb') as fp:
+            p.dump(self.evaluator.history, fp)
         config_path = f'{self.results_dir}/configs.json'
-        weights_path = f'{self.results_dir}/{best_idv.hashX}.pt'
-        result_path = f'{self.results_dir}/{best_idv.hashX}.json'
-        json.dump(configs, open(config_path, 'w'), indent=4, cls=NumpyEncoder)
+        with open(config_path, 'w') as fp:
+            json.dump(configs, fp, indent=4, cls=NumpyEncoder)
 
-        ## Fully training
-        set_seed(self.seed)
-        fully_trained_model = self.evaluator.fully_train(
-            best_idv.X, self.fully_train_iepochs, self.seed,
-        )
+        evaluations = [self._evaluate_individual(idv, config_path) for idv in individuals]
+
         end = datetime.now()
         logs['Eval']['end_time'] = end.strftime("%H:%M:%S %d/%m/%Y")
         logs['Eval']['duration_in_sec'] = (end - start).total_seconds()
-        json.dump(logs, open(f'{self.results_dir}/logs.json', 'w'), indent=4, cls=NumpyEncoder)
+        with (self.results_dir / 'logs.json').open('w') as fp:
+            json.dump(logs, fp, indent=4, cls=NumpyEncoder)
+        return evaluations if isinstance(results, list) else evaluations[0]
 
+    def _evaluate_individual(self, idv, config_path):
+        if self.verified_performance:
+            fitness_check = self.evaluator.verify_search_result(idv)
+            if not fitness_check.get('skipped'):
+                print(f"Search {fitness_check['metric']}: {fitness_check['F']:.6f} (verified)")
+
+        weights_path = f'{self.results_dir}/{idv.hashX}.pt'
+        result_path = f'{self.results_dir}/{idv.hashX}.json'
+        set_seed(self.seed)
+        fully_trained_model = self.evaluator.fully_train(
+            idv.X, self.fully_train_iepochs, self.seed,
+        )
         torch.save({key: value.detach().cpu() for key, value in fully_trained_model.state_dict().items()}, weights_path)
         test_accuracies = self.problem.evaluate_full_tasks(fully_trained_model)
         test_aa = float(np.mean(list(test_accuracies.values())))
         print(f"Fully trained test AA: {test_aa:.6f}")
         json.dump({
-            'hashX': best_idv.hashX,
-            'genotype': best_idv.X,
-            'phenotype': best_idv.phenotype,
-            'search_F': best_idv.F,
-            'matrix_val_accs': best_idv.add_data['matrix_val_accs'],
+            'hashX': idv.hashX,
+            'genotype': idv.X,
+            'phenotype': idv.phenotype,
+            'search_F': idv.F,
+            'matrix_val_accs': idv.add_data['matrix_val_accs'],
             'test_accuracies': test_accuracies,
             'test_aa': test_aa,
             'weights_file': weights_path,
@@ -104,7 +109,7 @@ class Environment:
         }, open(result_path, 'w'), indent=4, cls=NumpyEncoder)
         print(f"Saved fully trained weights and results to {self.results_dir.resolve()}")
         return {
-            'best_idv': best_idv,
+            'best_idv': idv,
             'fully_trained_model': fully_trained_model,
             'test_accuracies': test_accuracies,
             'test_aa': test_aa,

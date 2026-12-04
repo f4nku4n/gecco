@@ -1,4 +1,4 @@
-from algorithm import RandomSearch, ArchCraft
+from algorithm import RandomSearch, ArchCraft, NSGA2
 from base import Environment, Evaluator, Problem
 from search_spaces import SS_201
 from utils.general_utils import set_seed
@@ -41,6 +41,9 @@ if __name__ == '__main__':
         algorithm = RandomSearch(problem=problem, evaluator=evaluator)
     elif algorithm_name == 'ArchCraft':
         algorithm = ArchCraft(popSize=10, problem=problem, evaluator=evaluator)
+    elif algorithm_name == 'NSGA2':
+        list_metrics = ('AIA', 'b_ER')
+        algorithm = NSGA2(popSize=10, problem=problem, evaluator=evaluator, list_metrics=list_metrics)
     else:
         raise ValueError()
 
