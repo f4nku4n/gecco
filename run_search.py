@@ -44,10 +44,14 @@ if __name__ == '__main__':
     elif algorithm_name == 'NSGA2':
         list_metrics = ('AIA', 'b_ER')
         algorithm = NSGA2(popSize=10, problem=problem, evaluator=evaluator, list_metrics=list_metrics)
+        str_list_metrics = '-'.join(list(list_metrics))
     else:
         raise ValueError()
 
-    results_dir = f"exp_results/{problem.name}_{problem.nTasks}_{algorithm.name}_MaxEvals-{problem.maxEvals}_Seed-{seed}"
+    if algorithm_name == 'NSGA2':
+        results_dir = f"exp_results/{problem.name}_{problem.nTasks}_{algorithm.name}_{str_list_metrics}_MaxEvals-{problem.maxEvals}_Seed-{seed}"
+    else:
+        results_dir = f"exp_results/{problem.name}_{problem.nTasks}_{algorithm.name}_MaxEvals-{problem.maxEvals}_Seed-{seed}"
     env_config = {
         'seed': seed,
         'device': device,
