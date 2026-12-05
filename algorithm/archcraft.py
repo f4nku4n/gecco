@@ -4,11 +4,12 @@ import numpy as np
 from genetic import Individual
 
 class ArchCraft:
-    def __init__(self, popSize, problem, evaluator, elitism_rate=0.2):
+    def __init__(self, popSize, problem, evaluator, metric, elitism_rate=0.2):
         self.name = 'ArchCraft'
         self.pop = []
         self.hashPop = []
         self.popSize = popSize
+        self.metric = metric
         self.elitism_rate = elitism_rate
         self.problem = problem  # Search space
         self.evaluator = evaluator  # Fitness evaluator
@@ -28,7 +29,7 @@ class ArchCraft:
 
     def evaluate(self, X):
         for idv in X:
-            self.evaluator.evaluate(idv, ('AIA', ))
+            self.evaluator.evaluate(idv, (self.metric, ))
 
     def do(self):
         self.initialize()
@@ -55,10 +56,11 @@ class ArchCraft:
 
     def generate_offspring(self):
         O, hashO = [], []
+        hashP = [idv.hashX for idv in self.pop]
         for idv in self.pop:
             while True:
                 o = self.mutation(idv)
-                if o.hashX not in hashO:
+                if o.hashX not in hashO and o.hashX not in hashP:
                     o.phenotype = self.problem.search_space.decode(o.X)
                     o.model = self.problem.search_space.get_model(o.X, taskcla=self.problem.taskcla)
                     O.append(o)
@@ -96,5 +98,6 @@ class ArchCraft:
         return {
             'name': self.name,
             'popSize': self.popSize,
+            'search_metric': self.metric,
             'elitism_rate': self.elitism_rate
         }

@@ -38,9 +38,13 @@ if __name__ == '__main__':
     evaluator = Evaluator(**evaluator_config)
 
     if algorithm_name == 'RandomSearch':
-        algorithm = RandomSearch(problem=problem, evaluator=evaluator)
+        metric = 'AIA'
+        algorithm = RandomSearch(problem=problem, evaluator=evaluator, metric=metric)
+        str_list_metrics = metric
     elif algorithm_name == 'ArchCraft':
-        algorithm = ArchCraft(popSize=10, problem=problem, evaluator=evaluator)
+        metric = 'AIA'
+        algorithm = ArchCraft(popSize=10, problem=problem, evaluator=evaluator, metric=metric)
+        str_list_metrics = metric
     elif algorithm_name == 'NSGA2':
         list_metrics = ('AIA', 'b_ER')
         algorithm = NSGA2(popSize=10, problem=problem, evaluator=evaluator, list_metrics=list_metrics)
