@@ -88,6 +88,7 @@ class Environment:
         )
         torch.save({key: value.detach().cpu() for key, value in fully_trained_model.state_dict().items()}, weights_path)
         test_accuracies = self.problem.evaluate_full_tasks(fully_trained_model)
+        fully_trained_model.cpu()
         test_aa = float(np.mean(list(test_accuracies.values())))
         print(f"Fully trained test AA: {test_aa:.6f}")
         json.dump({
