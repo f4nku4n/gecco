@@ -4,12 +4,12 @@ import numpy as np
 from genetic import Individual
 
 class ArchCraft:
-    def __init__(self, popSize, problem, evaluator, metric, elitism_rate=0.2):
+    def __init__(self, popSize, problem, evaluator, list_metrics=('AIA', ), elitism_rate=0.2):
         self.name = 'ArchCraft'
         self.pop = []
         self.hashPop = []
         self.popSize = popSize
-        self.metric = metric
+        self.list_metrics = list_metrics
         self.elitism_rate = elitism_rate
         self.problem = problem  # Search space
         self.evaluator = evaluator  # Fitness evaluator
@@ -29,7 +29,17 @@ class ArchCraft:
 
     def evaluate(self, X):
         for idv in X:
-            self.evaluator.evaluate(idv, (self.metric, ))
+            entry = self.evaluator.evaluate(idv, self.list_metrics)
+            all_scores = []
+            for metric in self.list_metrics:
+                score = entry[metric]
+                if metric in ['b_GC', 'BWT']:
+                    score = (score + 1) / 2
+                if metric in ['AF']:
+                    score = -score
+                all_scores.append(score)
+            idv.F = np.mean(all_scores)
+            self.evaluator.history.append({'X': idv.X, 'F': idv.F, 'all_scores': entry})
 
     def do(self):
         self.initialize()
@@ -56,11 +66,10 @@ class ArchCraft:
 
     def generate_offspring(self):
         O, hashO = [], []
-        hashP = [idv.hashX for idv in self.pop]
         for idv in self.pop:
             while True:
                 o = self.mutation(idv)
-                if o.hashX not in hashO and o.hashX not in hashP:
+                if o.hashX not in hashO:
                     o.phenotype = self.problem.search_space.decode(o.X)
                     o.model = self.problem.search_space.get_model(o.X, taskcla=self.problem.taskcla)
                     O.append(o)
@@ -98,6 +107,5 @@ class ArchCraft:
         return {
             'name': self.name,
             'popSize': self.popSize,
-            'search_metric': self.metric,
             'elitism_rate': self.elitism_rate
         }

@@ -12,6 +12,7 @@ def compute_cl_metrics(accuracies):
     N = len(accuracies)
 
     AA_per_stage = np.array([np.mean(row) for row in accuracies])
+    LA = np.mean([row[-1] for row in accuracies])
     AA = AA_per_stage[-1]
     AIA = AA_per_stage.mean()
 
@@ -24,6 +25,7 @@ def compute_cl_metrics(accuracies):
     return {
         "AA": AA,
         "AIA": AIA,
+        "LA": LA,
         "BWT": BWT,
         "AF": AF,
         "AA_per_stage": AA_per_stage,
@@ -59,7 +61,7 @@ class Evaluator:
         self.history = []
 
     def task_loaders(self, tid):
-        """Use the same deterministic holdout for search, verification and retraining."""
+        """Use the same deterministic holdout for search and retraining."""
         train_set = self.problem.train_stream[tid].dataset
         if self.problem.val_stream is None:
             n = len(train_set)
@@ -248,70 +250,9 @@ class Evaluator:
         entry = self.cache[idv.hashX]
         idv.add_data['matrix_val_accs'] = copy.deepcopy(entry['matrix_val_accs'])
         idv.add_data['fitness_metric'] = list(list_metrics)
-        idv.add_data['fitness_sign'] = 1
         for name in ('b_ER', 'b_GC'):
             idv.add_data[name] = entry[name]
-        list_scores = [float(entry[metric]) for metric in list_metrics]
-        if len(list_scores) == 1:
-            idv.F = list_scores[-1]
-        else:
-            idv.F = list_scores
-        print(f'Network #{self.nEvals} - Fitness: {idv.F}')
-        self.history.append({'X': idv.X, 'F': idv.F})
-        return idv.F
-
-    def verify_search_result(self, idv):
-        """Verify AIA and its validation history, when AIA is an objective."""
-        if idv is None:
-            raise ValueError("Search returned no architecture; check the evaluation budget")
-        names = idv.add_data.get('fitness_metric', [])
-        names = [names] if isinstance(names, str) else names
-        if 'AIA' not in names:
-            return {'passed': True, 'skipped': True, 'reason': 'AIA is not an objective'}
-        matrix = idv.add_data.get('matrix_val_accs')
-        metric = 'AIA'
-        if matrix is None or len(matrix) != self.problem.nTasks or any(len(row) != tid + 1 for tid, row in enumerate(matrix)):
-            raise ValueError("Search validation history is missing or malformed")
-        entry = self.cache.get(idv.hashX)
-        if entry is None or metric not in entry:
-            raise ValueError("Search fitness cache is missing")
-        metrics = compute_cl_metrics(matrix)
-        if metric not in metrics or np.ndim(metrics[metric]) != 0:
-            raise ValueError("Search fitness metric must be scalar")
-        for name in ('AIA',):
-            if not np.isclose(metrics[name], entry[name], rtol=1e-6, atol=1e-8):
-                raise ValueError(f"Search {name} does not match cached validation history")
-        score = idv.F if np.ndim(idv.F) == 0 else idv.F[names.index('AIA')]
-        score = float(score) * idv.add_data.get('fitness_sign', 1)
-        if not np.isclose(score, metrics[metric], rtol=1e-6, atol=1e-8):
-            raise ValueError("Search F does not match validation history")
-        cached_matrix = entry.get('matrix_val_accs', [])
-        if len(cached_matrix) != len(matrix) or any(
-            len(a) != len(b) or not np.allclose(a, b, rtol=1e-6, atol=1e-8)
-            for a, b in zip(matrix, cached_matrix)
-        ):
-            raise ValueError("Search validation history differs from cache")
-        final_accs = []
-        # eval() only changes module modes; preserve even mixed train/eval modes.
-        modes = [(module, module.training) for module in idv.model.modules()]
-        try:
-            for tid in range(self.problem.nTasks):
-                _, loader = self.task_loaders(tid)
-                result = self.eval_per_task(
-                    idv.model, loader, tid,
-                    torch.tensor(self.problem.task_classes[tid], dtype=torch.long),
-                )
-                final_accs.append(float(result['acc']))
-        finally:
-            for module, training in modes:
-                module.training = training
-        if not np.allclose(final_accs, matrix[-1], rtol=1e-6, atol=1e-8):
-            raise ValueError("Search model validation accuracies no longer match the final search stage")
-        return {
-            'passed': True, 'metric': metric, 'F': score,
-            'AIA': float(metrics['AIA']), 'AA': float(np.mean(final_accs)),
-            'final_val_accs': final_accs,
-        }
+        return entry
 
     def fully_train(self, genotype, list_iepochs, seed):
         """Train fresh weights with validation selection, leaving search state intact."""

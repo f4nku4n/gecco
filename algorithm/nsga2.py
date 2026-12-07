@@ -11,9 +11,17 @@ class NSGA2(ArchCraft):
 
     def evaluate(self, X):
         for idv in X:
-            self.evaluator.evaluate(idv, self.list_metrics)
-            idv.F = [-score for score in idv.F]
-            idv.add_data['fitness_sign'] = -1
+            entry = self.evaluator.evaluate(idv, self.list_metrics)
+            all_scores = []
+            for metric in self.list_metrics:
+                score = entry[metric]
+                if metric in ['b_GC', 'BWT']:
+                    score = (score + 1) / 2
+                if metric not in ['AF']:
+                    score *= -1
+                all_scores.append(score)
+            idv.F = all_scores
+            self.evaluator.history.append({'X': idv.X, 'F': idv.F, 'all_scores': entry})
 
     def selection(self, PO):
         pop = self.survival.do(PO, self.popSize)

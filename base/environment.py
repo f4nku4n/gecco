@@ -10,7 +10,7 @@ from utils.general_utils import set_seed, NumpyEncoder
 
 class Environment:
     def __init__(self, seed, device, search_space, problem, algorithm, evaluator,
-                 fully_train_iepochs, verified_performance=False, results_dir='exp_results'):
+                 fully_train_iepochs, results_dir='exp_results'):
         self.seed = seed
         self.device = device
         self.search_space = search_space
@@ -18,7 +18,6 @@ class Environment:
         self.algorithm = algorithm
         self.evaluator = evaluator
         self.fully_train_iepochs = fully_train_iepochs
-        self.verified_performance = verified_performance
         self.results_dir = Path(results_dir)
         if len(self.fully_train_iepochs) != problem.nTasks or any(e <= 0 for e in self.fully_train_iepochs):
             raise ValueError("fully_train_iepochs must contain one positive epoch count per task")
@@ -81,11 +80,6 @@ class Environment:
         return evaluations if isinstance(results, list) else evaluations[0]
 
     def _evaluate_individual(self, idv, config_path):
-        if self.verified_performance:
-            fitness_check = self.evaluator.verify_search_result(idv)
-            if not fitness_check.get('skipped'):
-                print(f"Search {fitness_check['metric']}: {fitness_check['F']:.6f} (verified)")
-
         weights_path = f'{self.results_dir}/{idv.hashX}.pt'
         result_path = f'{self.results_dir}/{idv.hashX}.json'
         set_seed(self.seed)

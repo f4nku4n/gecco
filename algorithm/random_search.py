@@ -1,14 +1,25 @@
 from genetic import Individual
+import numpy as np
 
 class RandomSearch:
-    def __init__(self, problem, evaluator, metric):
+    def __init__(self, problem, evaluator, list_metrics=('AIA', )):
         self.name = 'RandomSearch'
         self.problem = problem  # Search space
         self.evaluator = evaluator  # Fitness evaluator
-        self.metric = metric
+        self.list_metrics = list_metrics
 
     def evaluate(self, idv):
-        self.evaluator.evaluate(idv, (self.metric, ))
+        entry = self.evaluator.evaluate(idv, self.list_metrics)
+        all_scores = []
+        for metric in self.list_metrics:
+            score = entry[metric]
+            if metric in ['b_GC', 'BWT']:
+                score = (score + 1) / 2
+            if metric in ['AF']:
+                score = -score
+            all_scores.append(score)
+        idv.F = np.mean(all_scores)
+        self.evaluator.history.append({'X': idv.X, 'F': idv.F, 'all_scores': entry})
 
     def do(self):
         list_hashX = []
@@ -32,5 +43,4 @@ class RandomSearch:
     def return_dict(self):
         return {
             'name': self.name,
-            'search_metric': self.metric
         }
