@@ -225,6 +225,7 @@ class Evaluator:
 
     def evaluate(self, idv, list_metrics=('AIA',)):
         self.nEvals += 1
+        print(f'- Network #{self.nEvals}:')
         if idv.hashX not in self.cache:
             val_loaders = []
             matrix = []
