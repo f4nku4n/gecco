@@ -255,7 +255,7 @@ class Evaluator:
             idv.add_data[name] = entry[name]
         return entry
 
-    def fully_train(self, genotype, list_iepochs, seed):
+    def fully_train(self, genotype, list_iepochs, seed, after_task=None):
         """Train fresh weights with validation selection, leaving search state intact."""
         from utils.general_utils import set_seed
 
@@ -269,4 +269,6 @@ class Evaluator:
         for tid in range(self.problem.nTasks):
             train_loader, val_loader = trainer.task_loaders(tid)
             trainer.train_per_task(model, train_loader, val_loader, maxEpoch=list_iepochs[tid], tid=tid)
+            if after_task is not None:
+                after_task(model, tid)
         return model
